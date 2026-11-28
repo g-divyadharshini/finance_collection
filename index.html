@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Daily &amp; Weekly Collection Tracker</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <div class="page-wrapper">
+    <header class="hero-header">
+      <span class="badge">Micro-Finance &amp; Field Collection App</span>
+      <h1>Daily &amp; Weekly Collection Tracker</h1>
+      <p>Manage customer accounts, record daily or weekly installments, and track balances automatically.</p>
+    </header>
+
+    <section class="stats-grid">
+      <div class="stat-card">
+        <span class="stat-label">Total Principal Given</span>
+        <strong class="stat-value">₹{{ total_given }}</strong>
+      </div>
+
+      <div class="stat-card highlight-green">
+        <span class="stat-label">Total Collected</span>
+        <strong class="stat-value">₹{{ total_collected }}</strong>
+      </div>
+
+      <div class="stat-card highlight-amber">
+        <span class="stat-label">Pending Balance</span>
+        <strong class="stat-value">₹{{ total_pending }}</strong>
+      </div>
+
+      <div class="stat-card">
+        <span class="stat-label">Active Accounts</span>
+        <strong class="stat-value">{{ active_count }}</strong>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>New Collection Account</h2>
+      <form method="POST" action="{{ url_for('add_account') }}" class="account-form">
+        <div class="input-group">
+          <label for="customer_name">Customer Name</label>
+          <input
+            id="customer_name"
+            type="text"
+            name="customer_name"
+            placeholder="e.g., Ramesh Kumar"
+            required
+          />
+        </div>
+
+        <div class="input-group">
+          <label for="phone">Phone Number</label>
+          <input
+            id="phone"
+            type="text"
+            name="phone"
+            placeholder="e.g., 9876543210"
+            required
+          />
+        </div>
+
+        <div class="input-group">
+          <label for="plan_type">Collection Plan</label>
+          <select id="plan_type" name="plan_type">
+            <option value="Daily">Daily</option>
+            <option value="Weekly">Weekly</option>
+          </select>
+        </div>
+
+        <div class="input-group">
+          <label for="total_amount">Total Amount (₹)</label>
+          <input
+            id="total_amount"
+            type="number"
+            step="0.01"
+            min="1"
+            name="total_amount"
+            placeholder="e.g., 5000"
+            required
+          />
+        </div>
+
+        <div class="input-group">
+          <label for="installment_amount">Installment Amount (₹)</label>
+          <input
+            id="installment_amount"
+            type="number"
+            step="0.01"
+            min="1"
+            name="installment_amount"
+            placeholder="e.g., 100"
+            required
+          />
+        </div>
+
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">+ Create Account</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card">
+      <div class="toolbar">
+        <div class="filter-group">
+          <a href="{{ url_for('index', filter='ALL', q=search_query) }}" class="filter-chip {% if current_filter == 'ALL' %}active{% endif %}">All</a>
+          <a href="{{ url_for('index', filter='DAILY', q=search_query) }}" class="filter-chip {% if current_filter == 'DAILY' %}active{% endif %}">Daily</a>
+          <a href="{{ url_for('index', filter='WEEKLY', q=search_query) }}" class="filter-chip {% if current_filter == 'WEEKLY' %}active{% endif %}">Weekly</a>
+          <a href="{{ url_for('index', filter='PENDING', q=search_query) }}" class="filter-chip {% if current_filter == 'PENDING' %}active{% endif %}">Pending</a>
+        </div>
+
+        <form method="GET" action="{{ url_for('index') }}" class="search-form">
+          <input type="hidden" name="filter" value="{{ current_filter }}" />
+          <input
+            type="text"
+            name="q"
+            value="{{ search_query }}"
+            placeholder="Search name or phone..."
+          />
+          <button type="submit" class="btn btn-secondary">Search</button>
+        </form>
+      </div>
+
+      <div class="table-responsive">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Customer</th>
+              <th>Plan</th>
+              <th>Total</th>
+              <th>Collected</th>
+              <th>Balance</th>
+              <th>Status</th>
+              <th>Collect Payment</th>
+              <th>Delete</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for acc in accounts %}
+            <tr>
+              <td>{{ loop.index }}</td>
+              <td>
+                <div class="customer-name">{{ acc.customer_name }}</div>
+                <div class="customer-sub">{{ acc.phone }} · Inst: ₹{{ acc.installment_amount }}</div>
+              </td>
+              <td>
+                <span class="pill {% if acc.plan_type == 'Weekly' %}pill-purple{% else %}pill-blue{% endif %}">
+                  {{ acc.plan_type }}
+                </span>
+              </td>
+              <td>₹{{ acc.total_amount }}</td>
+              <td class="text-green">₹{{ acc.collected_amount }}</td>
+              <td class="text-amber">₹{{ acc.balance_amount }}</td>
+              <td>
+                <span class="status-badge {% if acc.status == 'Completed' %}status-done{% else %}status-pending{% endif %}">
+                  {{ acc.status }}
+                </span>
+              </td>
+              <td>
+                {% if acc.balance_amount > 0 %}
+                <form method="POST" action="{{ url_for('collect_payment', account_id=acc.id) }}" class="collect-form">
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    max="{{ acc.balance_amount }}"
+                    name="collect_amount"
+                    value="{{ acc.installment_amount if acc.installment_amount <= acc.balance_amount else acc.balance_amount }}"
+                    required
+                  />
+                  <button type="submit" class="btn btn-success">Collect</button>
+                </form>
+                {% else %}
+                <span class="paid-text">Cleared</span>
+                {% endif %}
+              </td>
+              <td>
+                <form method="POST" action="{{ url_for('delete_account', account_id=acc.id) }}">
+                  <button type="submit" class="btn btn-danger">Delete</button>
+                </form>
+              </td>
+            </tr>
+            {% else %}
+            <tr>
+              <td colspan="9" class="empty-state">
+                No matching collection accounts found. Add a customer account above to start!
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Recent Collections Log</h2>
+      <div class="table-responsive">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Customer</th>
+              <th>Plan</th>
+              <th>Amount Collected</th>
+              <th>Date &amp; Time</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for pay in recent_payments %}
+            <tr>
+              <td>{{ loop.index }}</td>
+              <td class="customer-name">{{ pay["customer_name"] }}</td>
+              <td>{{ pay["plan_type"] }}</td>
+              <td class="text-green">+₹{{ pay["amount"] }}</td>
+              <td>{{ pay["paid_at"] }}</td>
+            </tr>
+            {% else %}
+            <tr>
+              <td colspan="5" class="empty-state">
+                No payments recorded yet.
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</body>
+</html>
